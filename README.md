@@ -60,3 +60,41 @@ connexa_monitor/
 
 ## Licencia
 Uso interno.
+
+## Transferencias legacy SGM / VKM desde Base 2
+
+La página **23 · Transferencias SGM VKM Base 2** consulta las líneas cargadas en
+SGM desde la sucursal 41 hacia destinos clasificados como Mayoristas (`M`) o
+Pueblo (`P`) en `src.t100_empresa_suc`. Permite consultar un período de solicitud
+y filtrar por comprador, proveedor, destino, estado VKM,
+usuario solicitante **`INIUsuReg`**, artículo, descripción o identificador.
+
+Fuentes de solo lectura:
+
+- `data-sync.dbo.T058_ARTICULOS_TRANSF_PEND`: solicitudes SGM, incluyendo cargas manuales.
+- `VALKIMIA.dbo.IntNecIN`, mediante el servidor vinculado de data-sync: estados y
+  cantidades VKM, enlazados por `INIIdSincro = U_ID_SINCRO`, artículo, origen y destino.
+  Incluye necesidades con `INIIdSincro > 0` que ya no tengan fila actual en T058,
+  necesarias para consultar PRE, REM y ETR históricos. Se conserva la fuente de
+  cada cantidad; sin fila SGM, los bultos se calculan desde `INICnt1 / INIUxB`.
+  La fecha de solicitud es el alta SGM o, si ya no existe, `INIFecReg` de VKM.
+  Se usa la fuente de `repl.V_VALKIMIA_ESTADO_TRANFERENCIAS` porque esa vista tiene
+  un corte fijo `INIFecEnt > '2026-03-01'`.
+- `diarco_data.src.base_stock_sucursal`: stock informado de la 41 y su fecha.
+  La comparación se hace en unidades o kg; los bultos equivalentes usan el
+  factor de la transferencia SGM o el factor VKM si no existe fila SGM.
+  El stock no se suma entre destinos.
+
+Se conservan ACO, PRE, ENV, REM y ETR y se muestran otros estados que aparezcan.
+Las canceladas ETR no consumen pendiente aunque VKM informe una cantidad preparada.
+Un envío SGM sin necesidad VKM queda con saldo sin confirmar. Las necesidades
+VKM múltiples se agrupan por línea SGM sin multiplicar los bultos solicitados.
+El saldo mostrado compara exclusivamente las transferencias seleccionadas con
+la foto de stock; no asigna ni reserva stock. La consulta histórica no reconstruye
+solicitudes eliminadas de ambas fuentes ni las que VKM no vincula con un ID SGM.
+
+**Preparar Excel** genera un archivo con resumen por artículo y detalle. Cada
+hoja incluye los filtros realmente aplicados, período, origen y fecha de lectura;
+los encabezados quedan congelados y la tabla permite autofiltros. Se requieren
+las conexiones `SQL_*` a data-sync y `DIARCO_PG_*` (o `PG_*`) a diarco_data, y el
+controlador ODBC indicado en `SQL_DRIVER` instalado en el equipo.
